@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ultimate Tic-Tac-Toe</title>
+<style>
+:root{--bg1:#0f5132;--bg2:#2fcf72;--card:#ffffff;--ink:#0b3d24;--x:#0e7a3e;--o:#d97706;--sb:#e6f7ec;--on:#b6f5c9;--bar:#eafff1;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg1:#06301d;--bg2:#13804b;--card:#f2fff7;--sb:#dcefe3;--on:#9fe6b8}}
+:root[data-theme="dark"]{--bg1:#06301d;--bg2:#13804b;--card:#f2fff7;--sb:#dcefe3;--on:#9fe6b8}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;font-family:Arial,Helvetica,sans-serif;color:#fff;background:#0f5132;background:linear-gradient(135deg,var(--bg1),var(--bg2))}
+main{max-width:620px;margin:0 auto;padding:18px 14px 28px}
+h1{margin:0 0 6px;font-size:26px}
+#status{display:flex;align-items:center;gap:10px;background:var(--bar);color:var(--ink);border-radius:10px;padding:10px 14px;font-weight:700;margin:10px 0 14px;min-height:48px}
+#status b{font-size:26px;line-height:1}
+.x{color:var(--x)}.o{color:var(--o)}
+#board{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;background:var(--card);padding:10px;border-radius:14px;box-shadow:0 6px 20px rgba(0,0,0,.3);width:100%;aspect-ratio:1}
+.sb{position:relative;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);gap:3px;padding:4px;border-radius:8px;background:var(--sb);transition:background .2s,box-shadow .2s;width:100%;height:100%}
+.sb.on{background:var(--on);box-shadow:0 0 0 3px var(--x)}
+.sb .c{border:0;border-radius:5px;background:var(--card);color:var(--ink);font-weight:700;font-size:clamp(14px,4.4vw,26px);padding:0;cursor:pointer;width:100%;height:100%;aspect-ratio:1}
+.sb:not(.on) .c{cursor:default}
+.sb.on .c:not(:disabled):hover{background:#effcf4}
+.c.x{color:var(--x)}.c.o{color:var(--o)}
+.c.last{box-shadow:inset 0 0 0 2px var(--o)}
+.sb.X,.sb.O,.sb.D{background:var(--sb)}
+.sb.X .c,.sb.O .c,.sb.D .c{opacity:.25}
+.sb.X::after,.sb.O::after,.sb.D::after{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:clamp(48px,17vw,100px);line-height:1}
+.sb.X::after{content:"✕";color:var(--x)}
+.sb.O::after{content:"○";color:var(--o)}
+.sb.D::after{content:"=";color:#7a9a86}
+.row{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
+button.b{font:inherit;font-weight:700;border:0;border-radius:8px;padding:9px 16px;background:var(--bar);color:var(--ink);cursor:pointer}
+button.b:disabled{opacity:.45;cursor:default}
+.hint{margin:14px 0 0;font-size:13px;opacity:.92;line-height:1.5}
+:focus-visible{outline:3px solid #fff;outline-offset:2px}
+</style>
+</head>
+<body>
+<main>
+<h1>Ultimate Tic-Tac-Toe</h1>
+<div id="status" aria-live="polite"></div>
+<div id="board"></div>
+<div class="row"><button class="b" id="undo">Đi lại</button><button class="b" id="new">Ván mới</button></div>
+<p class="hint">Ô bạn đánh quyết định bảng nhỏ mà đối thủ phải đi tiếp theo. Nếu bảng đó đã có người thắng hoặc đã kín ô, đối thủ được đi tự do. Thắng 3 bảng nhỏ thẳng hàng để thắng cả ván.</p>
+</main>
+<script>
+const LN=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+const win=a=>{for(const l of LN)if(a[l[0]]&&a[l[0]]===a[l[1]]&&a[l[0]]===a[l[2]])return a[l[0]];return""};
+let S,hist=[];
+const fresh=()=>({cells:Array(81).fill(""),boards:Array(9).fill(""),turn:"X",next:-1,over:"",last:-1});
+const bd=document.getElementById("board"),stt=document.getElementById("status");
+function mk(t){return t==="X"?'<b class="x">✕</b>':'<b class="o">○</b>'}
+function render(){
+  bd.innerHTML="";
+  for(let b=0;b<9;b++){
+    const sb=document.createElement("div");
+    const open=!S.over&&!S.boards[b]&&(S.next===-1||S.next===b);
+    sb.className="sb"+(open?" on":"")+(S.boards[b]?" "+S.boards[b]:"");
+    for(let c=0;c<9;c++){
+      const i=b*9+c,v=S.cells[i],btn=document.createElement("button");
+      btn.className="c"+(v==="X"?" x":v==="O"?" o":"")+(S.last===i?" last":"");
+      btn.textContent=v==="X"?"✕":v==="O"?"○":"";
+      btn.disabled=!open||!!v;
+      btn.setAttribute("aria-label","Bảng "+(b+1)+", ô "+(c+1));
+      btn.onclick=()=>play(i);
+      sb.appendChild(btn);
+    }
+    bd.appendChild(sb);
+  }
+  if(S.over==="D")stt.innerHTML="Hòa: mọi bảng đã xong mà chưa ai thắng";
+  else if(S.over)stt.innerHTML=mk(S.over)+" thắng cả ván!";
+  else stt.innerHTML=mk(S.turn)+" đến lượt "+(S.turn==="X"?"X":"O")+": "+(S.next===-1?"được đi tự do ở bất kỳ bảng nào đang sáng":"đi trong bảng đang sáng");
+  document.getElementById("undo").disabled=!hist.length;
+}
+function play(i){
+  const b=i/9|0,c=i%9;
+  if(S.over||S.cells[i]||S.boards[b]||(S.next!==-1&&S.next!==b))return;
+  hist.push(JSON.stringify(S));
+  S.cells[i]=S.turn;S.last=i;
+  const w=win(S.cells.slice(b*9,b*9+9));
+  if(w)S.boards[b]=S.turn;
+  else if(S.cells.slice(b*9,b*9+9).every(Boolean))S.boards[b]="D";
+  if(win(S.boards.map(x=>x==="D"?"":x)))S.over=S.turn;
+  else if(S.boards.every(Boolean))S.over="D";
+  S.next=S.boards[c]?-1:c;
+  S.turn=S.turn==="X"?"O":"X";
+  render();
+}
+document.getElementById("undo").onclick=()=>{if(hist.length){S=JSON.parse(hist.pop());render()}};
+document.getElementById("new").onclick=()=>{S=fresh();hist=[];render()};
+S=fresh();render();
+</script>
+</body>
+</html>
